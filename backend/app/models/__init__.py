@@ -4,7 +4,6 @@ from app.models.user import User, Workspace, WorkspaceMember, PasswordResetToken
 from app.models.instagram import InstagramAccount, OAuthToken, WebhookEvent
 from app.models.automation import Automation, WorkflowNode, WorkflowConnection, AutomationExecution
 from app.models.messaging import Contact, Tag, ContactTag, Conversation, Message, Lead, AnalyticsEvent
-from app.models.billing import Plan, Subscription
 
 __all__ = [
     "User",
@@ -26,6 +25,4 @@ __all__ = [
     "Message",
     "Lead",
     "AnalyticsEvent",
-    "Plan",
-    "Subscription",
 ]

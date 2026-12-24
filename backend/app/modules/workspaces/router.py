@@ -9,7 +9,6 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.models.billing import Plan, Subscription
 from app.models.user import AuditLog, User, Workspace, WorkspaceMember
 from app.modules.auth.deps import get_current_user, get_current_workspace
 
@@ -64,10 +63,6 @@ def create_workspace(
     db.add(ws)
     db.flush()
     db.add(WorkspaceMember(workspace_id=ws.id, user_id=current_user.id, role="owner"))
-
-    free_plan = db.query(Plan).filter(Plan.code == "free").first()
-    if free_plan:
-        db.add(Subscription(workspace_id=ws.id, plan_id=free_plan.id, status="active"))
 
     db.commit()
     db.refresh(ws)

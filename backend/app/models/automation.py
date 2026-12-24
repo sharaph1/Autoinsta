@@ -1,12 +1,15 @@
 """Automation, WorkflowNode, WorkflowConnection, and AutomationExecution models."""
 
 from datetime import datetime
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Index, Integer, JSON, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
 from app.models.base import TimestampMixin, UUIDPrimaryKeyMixin, utcnow
+
+if TYPE_CHECKING:
+    from app.models.user import Workspace
 
 
 class Automation(Base, UUIDPrimaryKeyMixin, TimestampMixin):

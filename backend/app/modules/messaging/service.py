@@ -8,7 +8,6 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.core.logging import logger
 from app.core.security import decrypt_secret
-from app.models.billing import Subscription
 from app.models.instagram import InstagramAccount, OAuthToken
 from app.models.messaging import AnalyticsEvent, Conversation, Message
 
@@ -28,16 +27,6 @@ class MessagingService:
         if not token_row:
             return None
         return decrypt_secret(token_row.encrypted_access_token)
-
-    @staticmethod
-    def _check_and_increment_quota(db: Session, workspace_id: str) -> None:
-        sub = db.query(Subscription).filter(Subscription.workspace_id == workspace_id).first()
-        if sub and sub.plan:
-            if sub.dms_used_current_period >= sub.plan.monthly_dm_limit:
-                raise RuntimeError(
-                    f"Monthly DM limit ({sub.plan.monthly_dm_limit}) reached for plan '{sub.plan.name}'."
-                )
-            sub.dms_used_current_period += 1
 
     @classmethod
     def send_instagram_dm(
@@ -65,8 +54,6 @@ class MessagingService:
                 raise RuntimeError(
                     "Instagram 24-hour messaging window has expired for this conversation."
                 )
-
-        cls._check_and_increment_quota(db, workspace_id)
 
         full_text = text.strip()
         if link_url:

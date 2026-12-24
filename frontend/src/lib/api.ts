@@ -1,4 +1,9 @@
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
+export function getApiBaseUrl() {
+  if (process.env.NEXT_PUBLIC_API_URL) {
+    return process.env.NEXT_PUBLIC_API_URL;
+  }
+  return "/api/v1";
+}
 
 export function getStoredToken(): string | null {
   if (typeof window === "undefined") return null;
@@ -37,16 +42,10 @@ export async function apiFetch<T>(
   if (token) headers["Authorization"] = `Bearer ${token}`;
   if (workspaceId) headers["X-Workspace-Id"] = workspaceId;
 
-  const res = await fetch(`${API_BASE}${path}`, {
+  const res = await fetch(`${getApiBaseUrl()}${path}`, {
     ...options,
     headers,
   });
-
-  if (res.status === 401 && typeof window !== "undefined" && !path.startsWith("/auth/")) {
-    clearAuthSession();
-    window.location.href = "/login";
-    throw new Error("Session expired");
-  }
 
   if (!res.ok) {
     let message = `Request failed (${res.status})`;
@@ -61,8 +60,4 @@ export async function apiFetch<T>(
 
   if (res.status === 204) return undefined as T;
   return res.json() as Promise<T>;
-}
-
-export function getApiBaseUrl() {
-  return API_BASE;
 }

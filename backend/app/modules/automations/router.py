@@ -7,7 +7,6 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.models.automation import Automation, AutomationExecution, WorkflowConnection, WorkflowNode
-from app.models.billing import Subscription
 from app.models.user import AuditLog, User, Workspace
 from app.modules.auth.deps import get_current_user, get_current_workspace
 from app.modules.automations.engine import AutomationEngine
@@ -158,20 +157,6 @@ def create_automation(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    if payload.is_active:
-        sub = db.query(Subscription).filter(Subscription.workspace_id == workspace.id).first()
-        if sub and sub.plan:
-            active_count = (
-                db.query(Automation)
-                .filter(Automation.workspace_id == workspace.id, Automation.is_active.is_(True))
-                .count()
-            )
-            if active_count >= sub.plan.max_automations:
-                raise HTTPException(
-                    status_code=403,
-                    detail=f"Active automation limit ({sub.plan.max_automations}) reached for your plan.",
-                )
-
     auto = Automation(
         workspace_id=workspace.id,
         name=payload.name.strip(),
@@ -263,20 +248,6 @@ def toggle_automation(
     )
     if not auto:
         raise HTTPException(status_code=404, detail="Automation not found.")
-
-    if not auto.is_active:
-        sub = db.query(Subscription).filter(Subscription.workspace_id == workspace.id).first()
-        if sub and sub.plan:
-            active_count = (
-                db.query(Automation)
-                .filter(Automation.workspace_id == workspace.id, Automation.is_active.is_(True))
-                .count()
-            )
-            if active_count >= sub.plan.max_automations:
-                raise HTTPException(
-                    status_code=403,
-                    detail=f"Active automation limit ({sub.plan.max_automations}) reached.",
-                )
 
     auto.is_active = not auto.is_active
     if auto.is_active:

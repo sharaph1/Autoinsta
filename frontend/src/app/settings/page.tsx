@@ -7,36 +7,12 @@ import { Badge, Button, Card, Input } from "@/components/ui";
 import { apiFetch } from "@/lib/api";
 import { InstagramAccount } from "@/lib/types";
 
-interface PlanItem {
-  code: string;
-  name: string;
-  price_monthly_cents: number;
-  monthly_dm_limit: number;
-  max_automations: number;
-  features: string[];
-}
-
-interface SubscriptionState {
-  status: string;
-  plan: PlanItem;
-  usage: {
-    dms_used: number;
-    dms_limit: number;
-    active_automations: number;
-    max_automations: number;
-    ig_accounts: number;
-    max_ig_accounts: number;
-  };
-}
-
 export default function SettingsPage() {
   const [igStatus, setIgStatus] = useState<{
     meta_configured: boolean;
     demo_mode: boolean;
     accounts: InstagramAccount[];
   } | null>(null);
-  const [sub, setSub] = useState<SubscriptionState | null>(null);
-  const [plans, setPlans] = useState<PlanItem[]>([]);
   const [demoUsername, setDemoUsername] = useState("studio.velvet");
   const [message, setMessage] = useState<string | null>(null);
 
@@ -44,8 +20,6 @@ export default function SettingsPage() {
     apiFetch<{ meta_configured: boolean; demo_mode: boolean; accounts: InstagramAccount[] }>(
       "/instagram/status"
     ).then(setIgStatus);
-    apiFetch<SubscriptionState>("/billing/subscription").then(setSub);
-    apiFetch<PlanItem[]>("/billing/plans").then(setPlans);
   };
 
   useEffect(() => {
@@ -85,17 +59,8 @@ export default function SettingsPage() {
     setMessage(res.message);
   };
 
-  const handleChangePlan = async (planCode: string) => {
-    const res = await apiFetch<{ message: string }>("/billing/subscription/change", {
-      method: "POST",
-      body: JSON.stringify({ plan_code: planCode }),
-    });
-    setMessage(res.message);
-    loadAll();
-  };
-
   return (
-    <AppShell title="Settings" subtitle="Instagram integration, Demo/Live mode & Subscription">
+    <AppShell title="Settings" subtitle="Instagram integration & Demo/Live mode">
       <div className="space-y-6 max-w-4xl">
         {message && (
           <div className="flex items-center gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2.5 text-xs text-[var(--text-primary)]">
@@ -197,83 +162,6 @@ export default function SettingsPage() {
             OAuth access tokens are encrypted at rest with Fernet and never exposed to the browser.
           </div>
         </Card>
-
-        {/* Subscription & Usage */}
-        {sub && (
-          <Card className="p-6 space-y-5">
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="text-sm font-semibold text-[var(--text-primary)]">
-                  Plan & Usage
-                </h2>
-                <p className="text-xs text-[var(--text-muted)]">
-                  Current plan: <span className="font-medium">{sub.plan.name}</span>
-                </p>
-              </div>
-              <Badge variant="accent">{sub.status}</Badge>
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <div className="rounded-lg border border-[var(--border-subtle)] p-3.5">
-                <p className="text-xs text-[var(--text-muted)]">Monthly DMs</p>
-                <p className="mt-1 text-lg font-semibold text-[var(--text-primary)]">
-                  {sub.usage.dms_used} / {sub.usage.dms_limit.toLocaleString()}
-                </p>
-              </div>
-              <div className="rounded-lg border border-[var(--border-subtle)] p-3.5">
-                <p className="text-xs text-[var(--text-muted)]">Active Automations</p>
-                <p className="mt-1 text-lg font-semibold text-[var(--text-primary)]">
-                  {sub.usage.active_automations} / {sub.usage.max_automations}
-                </p>
-              </div>
-              <div className="rounded-lg border border-[var(--border-subtle)] p-3.5">
-                <p className="text-xs text-[var(--text-muted)]">Instagram Accounts</p>
-                <p className="mt-1 text-lg font-semibold text-[var(--text-primary)]">
-                  {sub.usage.ig_accounts} / {sub.usage.max_ig_accounts}
-                </p>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 pt-2">
-              {plans.map((p) => {
-                const isCurrent = p.code === sub.plan.code;
-                return (
-                  <div
-                    key={p.code}
-                    className={`rounded-xl border p-4 flex flex-col justify-between ${
-                      isCurrent
-                        ? "border-[var(--accent)] bg-[var(--accent-soft)]/30"
-                        : "border-[var(--border-subtle)]"
-                    }`}
-                  >
-                    <div>
-                      <div className="flex items-center justify-between">
-                        <p className="text-sm font-semibold text-[var(--text-primary)]">{p.name}</p>
-                        <span className="text-sm font-semibold text-[var(--text-primary)]">
-                          ${p.price_monthly_cents / 100}/mo
-                        </span>
-                      </div>
-                      <ul className="mt-3 space-y-1.5 text-xs text-[var(--text-secondary)]">
-                        {p.features.map((f) => (
-                          <li key={f}>• {f}</li>
-                        ))}
-                      </ul>
-                    </div>
-                    <Button
-                      variant={isCurrent ? "secondary" : "primary"}
-                      size="sm"
-                      className="mt-4 w-full"
-                      disabled={isCurrent}
-                      onClick={() => handleChangePlan(p.code)}
-                    >
-                      {isCurrent ? "Current Plan" : `Switch to ${p.name}`}
-                    </Button>
-                  </div>
-                );
-              })}
-            </div>
-          </Card>
-        )}
       </div>
     </AppShell>
   );

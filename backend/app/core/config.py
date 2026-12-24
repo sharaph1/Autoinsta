@@ -40,10 +40,6 @@ class Settings(BaseSettings):
     META_WEBHOOK_VERIFY_TOKEN: str = "autodm_webhook_verify_token"
     META_GRAPH_API_VERSION: str = "v21.0"
 
-    # Billing
-    STRIPE_SECRET_KEY: str = ""
-    STRIPE_WEBHOOK_SECRET: str = ""
-
     @property
     def cors_origins_list(self) -> List[str]:
         return [origin.strip() for origin in self.CORS_ORIGINS.split(",") if origin.strip()]

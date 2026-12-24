@@ -13,13 +13,12 @@ from app.modules.analytics.router import router as analytics_router
 from app.modules.audience.router import router as audience_router
 from app.modules.auth.router import router as auth_router
 from app.modules.automations.router import router as automations_router
-from app.modules.billing.router import router as billing_router
 from app.modules.inbox.router import router as inbox_router
 from app.modules.instagram.router import router as instagram_router
 from app.modules.webhooks.router import router as webhooks_router
 from app.modules.workflows.router import router as workflows_router
 from app.modules.workspaces.router import router as workspaces_router
-from app.services.seed import ensure_demo_user, seed_plans
+from app.services.seed import ensure_default_workspace
 
 settings = get_settings()
 
@@ -30,8 +29,7 @@ async def lifespan(app: FastAPI):
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()
     try:
-        seed_plans(db)
-        ensure_demo_user(db)
+        ensure_default_workspace(db)
     finally:
         db.close()
     logger.info("Instagram AutoDM backend ready.")
@@ -45,9 +43,16 @@ app = FastAPI(
     dependencies=[Depends(rate_limit_dependency)],
 )
 
+cors_origins = list(dict.fromkeys([*settings.cors_origins_list, settings.FRONTEND_URL.rstrip("/")]))
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.cors_origins_list,
+    allow_origins=cors_origins,
+    allow_origin_regex=(
+        r"^https?://(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[0-1])\.\d+\.\d+)(:\d+)?$"
+        if settings.DEBUG
+        else None
+    ),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -73,4 +78,3 @@ app.include_router(workflows_router, prefix=prefix)
 app.include_router(inbox_router, prefix=prefix)
 app.include_router(audience_router, prefix=prefix)
 app.include_router(analytics_router, prefix=prefix)
-app.include_router(billing_router, prefix=prefix)

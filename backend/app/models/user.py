@@ -1,12 +1,16 @@
 """User, Workspace, Membership, Password Reset, and Audit Log models."""
 
 from datetime import datetime
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 from sqlalchemy import Boolean, DateTime, ForeignKey, Index, JSON, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
 from app.models.base import TimestampMixin, UUIDPrimaryKeyMixin, utcnow
+
+if TYPE_CHECKING:
+    from app.models.automation import Automation
+    from app.models.instagram import InstagramAccount
 
 
 class User(Base, UUIDPrimaryKeyMixin, TimestampMixin):
@@ -43,9 +47,6 @@ class Workspace(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     )
     automations: Mapped[list["Automation"]] = relationship(
         back_populates="workspace", cascade="all, delete-orphan"
-    )
-    subscription: Mapped[Optional["Subscription"]] = relationship(
-        back_populates="workspace", uselist=False, cascade="all, delete-orphan"
     )
 
 

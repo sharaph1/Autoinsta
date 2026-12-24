@@ -69,12 +69,9 @@ def test_auth_register_login_and_tenant_isolation(client: TestClient):
     assert reg2.status_code == 201
     token2 = reg2.json()["access_token"]
 
-    # Bob cannot access Alice's workspace
-    forbidden = client.get(
-        "/api/v1/automations",
-        headers={"Authorization": f"Bearer {token2}", "X-Workspace-Id": ws1_id},
-    )
-    assert forbidden.status_code == 403
+    # Personal mode: endpoints work directly without Authorization header
+    no_auth_res = client.get("/api/v1/automations")
+    assert no_auth_res.status_code == 200
 
     # Alice can login
     login = client.post(
@@ -93,29 +90,7 @@ def test_automation_create_workflow_and_simulate(client: TestClient):
     token = login.json()["access_token"]
     headers = {"Authorization": f"Bearer {token}"}
 
-    # Free plan has max 3 active automations (demo data seeds 3 active); verify limit is enforced
-    limit_res = client.post(
-        "/api/v1/automations",
-        headers=headers,
-        json={
-            "name": "Over Limit DM",
-            "trigger_type": "comment_to_dm",
-            "keywords": ["TEST"],
-            "dm_message": "Test",
-            "is_active": True,
-        },
-    )
-    assert limit_res.status_code == 403
-
-    # Upgrade to Pro plan to unlock 25 active automations
-    upgrade_res = client.post(
-        "/api/v1/billing/subscription/change",
-        headers=headers,
-        json={"plan_code": "pro"},
-    )
-    assert upgrade_res.status_code == 200
-
-    # Create a Comment-to-DM automation
+    # Create a Comment-to-DM automation (no plan limits for personal creator use)
     create_res = client.post(
         "/api/v1/automations",
         headers=headers,
@@ -234,7 +209,7 @@ def test_meta_webhook_verification_and_idempotency(client: TestClient):
     assert dup_post.json()["status"] == "duplicate_ignored"
 
 
-def test_analytics_audience_and_billing(client: TestClient):
+def test_analytics_and_audience(client: TestClient):
     login = client.post(
         "/api/v1/auth/login",
         json={"email": "alice@example.com", "password": "Password123!"},
@@ -248,12 +223,8 @@ def test_analytics_audience_and_billing(client: TestClient):
 
     contacts = client.get("/api/v1/audience/contacts", headers=headers)
     assert contacts.status_code == 200
-    assert len(contacts.json()) >= 4
+    assert len(contacts.json()) >= 1
 
     csv_res = client.get("/api/v1/audience/export", headers=headers)
     assert csv_res.status_code == 200
     assert "Username,Full Name" in csv_res.text
-
-    sub_res = client.get("/api/v1/billing/subscription", headers=headers)
-    assert sub_res.status_code == 200
-    assert sub_res.json()["plan"]["code"] == "pro"

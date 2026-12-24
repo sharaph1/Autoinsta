@@ -11,10 +11,8 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.security import create_access_token, hash_password, verify_password
-from app.models.billing import Plan, Subscription
 from app.models.user import AuditLog, PasswordResetToken, User, Workspace, WorkspaceMember
 from app.modules.auth.deps import get_current_user
-from app.services.seed import seed_demo_workspace
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
@@ -104,10 +102,6 @@ def register(payload: RegisterRequest, request: Request, db: Session = Depends(g
     membership = WorkspaceMember(workspace_id=workspace.id, user_id=user.id, role="owner")
     db.add(membership)
 
-    free_plan = db.query(Plan).filter(Plan.code == "free").first()
-    if free_plan:
-        db.add(Subscription(workspace_id=workspace.id, plan_id=free_plan.id, status="active"))
-
     db.add(
         AuditLog(
             workspace_id=workspace.id,
@@ -121,9 +115,6 @@ def register(payload: RegisterRequest, request: Request, db: Session = Depends(g
     db.commit()
     db.refresh(user)
     db.refresh(workspace)
-
-    if payload.load_demo_data:
-        seed_demo_workspace(db, workspace, user)
 
     token = create_access_token(subject=user.id, extra_claims={"email": user.email})
     return TokenResponse(

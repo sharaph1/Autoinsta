@@ -1,13 +1,14 @@
-"""Authentication and multi-tenant workspace authorization dependencies."""
+"""Personal workspace resolution dependencies (no login gate required)."""
 
 from typing import Optional
-from fastapi import Depends, Header, HTTPException, status
+from fastapi import Depends, Header
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.security import decode_access_token
 from app.models.user import User, Workspace, WorkspaceMember
+from app.services.seed import ensure_default_workspace
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -16,23 +17,17 @@ def get_current_user(
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer_scheme),
     db: Session = Depends(get_db),
 ) -> User:
-    if not credentials or not credentials.credentials:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Authentication credentials were not provided.",
-        )
-    payload = decode_access_token(credentials.credentials)
-    if not payload or "sub" not in payload:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid or expired access token.",
-        )
-    user = db.query(User).filter(User.id == payload["sub"], User.is_active.is_(True)).first()
+    if credentials and credentials.credentials:
+        payload = decode_access_token(credentials.credentials)
+        if payload and "sub" in payload:
+            user = db.query(User).filter(User.id == payload["sub"], User.is_active.is_(True)).first()
+            if user:
+                return user
+
+    user = db.query(User).filter(User.is_active.is_(True)).order_by(User.created_at.asc()).first()
     if not user:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="User account not found or inactive.",
-        )
+        ensure_default_workspace(db)
+        user = db.query(User).filter(User.is_active.is_(True)).order_by(User.created_at.asc()).first()
     return user
 
 
@@ -41,7 +36,6 @@ def get_current_workspace(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> Workspace:
-    """Resolve and verify tenant isolation for the requested workspace."""
     query = (
         db.query(Workspace)
         .join(WorkspaceMember, WorkspaceMember.workspace_id == Workspace.id)
@@ -49,17 +43,11 @@ def get_current_workspace(
     )
     if x_workspace_id:
         workspace = query.filter(Workspace.id == x_workspace_id).first()
-        if not workspace:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="You do not have access to this workspace.",
-            )
-        return workspace
+        if workspace:
+            return workspace
 
     workspace = query.order_by(Workspace.created_at.asc()).first()
     if not workspace:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="No workspace found for this user.",
-        )
+        ensure_default_workspace(db)
+        workspace = db.query(Workspace).order_by(Workspace.created_at.asc()).first()
     return workspace

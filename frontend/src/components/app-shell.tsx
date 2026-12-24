@@ -9,7 +9,6 @@ import {
   GitBranch,
   Instagram,
   LayoutDashboard,
-  LogOut,
   Menu,
   MessageSquare,
   Moon,
@@ -19,7 +18,7 @@ import {
   X,
   Zap,
 } from "lucide-react";
-import { apiFetch, clearAuthSession, getStoredToken } from "@/lib/api";
+import { apiFetch } from "@/lib/api";
 import { InstagramAccount, User, Workspace } from "@/lib/types";
 import { useTheme } from "@/components/theme-provider";
 import { Badge, cn } from "@/components/ui";
@@ -55,11 +54,6 @@ export function AppShell({
   const [showNotifs, setShowNotifs] = useState(false);
 
   useEffect(() => {
-    const token = getStoredToken();
-    if (!token) {
-      router.replace("/login");
-      return;
-    }
     Promise.all([
       apiFetch<{ user: User; workspaces: Workspace[] }>("/auth/me"),
       apiFetch<{ accounts: InstagramAccount[]; demo_mode: boolean }>("/instagram/status"),
@@ -69,15 +63,8 @@ export function AppShell({
         setWorkspace(me.workspaces[0] || null);
         setIgAccount(ig.accounts[0] || null);
       })
-      .catch(() => {
-        // handled by apiFetch 401 redirect
-      });
+      .catch(() => {});
   }, [router]);
-
-  const handleLogout = () => {
-    clearAuthSession();
-    router.push("/login");
-  };
 
   const sidebarContent = (
     <div className="flex h-full flex-col justify-between bg-[var(--bg-surface)] border-r border-[var(--border-subtle)] px-3 py-4">
@@ -153,22 +140,15 @@ export function AppShell({
           <Instagram className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" />
         </Link>
 
-        <div className="flex items-center justify-between px-2 py-1.5">
+        <div className="px-2 py-1.5">
           <div className="min-w-0">
             <p className="truncate text-xs font-medium text-[var(--text-primary)]">
-              {user?.full_name || "Loading..."}
+              {user?.full_name || "Creator"}
             </p>
             <p className="truncate text-[11px] text-[var(--text-muted)]">
-              {workspace?.name || "Workspace"}
+              {workspace?.name || "Personal Studio"}
             </p>
           </div>
-          <button
-            onClick={handleLogout}
-            title="Sign out"
-            className="rounded-md p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] cursor-pointer"
-          >
-            <LogOut className="h-3.5 w-3.5" />
-          </button>
         </div>
       </div>
     </div>
